@@ -1,4 +1,4 @@
-# LangGraph Comparison Battle 🚀
+# LangGraph Comparison Battle 
 
 A high-performance comparison engine built with **Node.js**, **Express**, and **LangGraphJS** to evaluate and benchmark different LLM models (Gemini, Mistral, Cohere).
 
