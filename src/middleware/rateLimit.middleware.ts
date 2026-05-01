@@ -1,33 +1,32 @@
-import type { Request, Response, NextFunction } from "express";
-import { checkRateLimit } from "../services/cache.service.js";
-import { sendError } from "../utils/apiResponse.js";
+import rateLimit from "express-rate-limit";
 import env from "../config/env.js";
 
 /**
- * Rate limiting middleware using Redis sliding window.
- * Limits requests per user (authenticated) or per IP (unauthenticated).
+ * Standard API rate limiter using in-memory store.
+ * Allows RATE_LIMIT_MAX_REQUESTS per RATE_LIMIT_WINDOW_MS.
  */
-export function rateLimitMiddleware(req: Request, res: Response, next: NextFunction): void {
-  const identifier = req.user?.id || req.ip || "unknown";
-  const windowMs = env.RATE_LIMIT_WINDOW_MS;
-  const maxRequests = env.RATE_LIMIT_MAX;
+export const apiLimiter = rateLimit({
+  windowMs: env.RATE_LIMIT_WINDOW_MS,
+  max: env.RATE_LIMIT_MAX_REQUESTS,
+  message: {
+    success: false,
+    message: "Too many requests, please try again later.",
+  },
+  standardHeaders: true, // Return rate limit info in the `RateLimit-*` headers
+  legacyHeaders: false, // Disable the `X-RateLimit-*` headers
+});
 
-  checkRateLimit(identifier, windowMs, maxRequests)
-    .then(({ allowed, remaining, resetMs }) => {
-      // Set rate limit headers
-      res.set("X-RateLimit-Limit", maxRequests.toString());
-      res.set("X-RateLimit-Remaining", remaining.toString());
-      res.set("X-RateLimit-Reset", Math.ceil(resetMs / 1000).toString());
-
-      if (!allowed) {
-        sendError(res, "Too many requests. Please try again later.", 429);
-        return;
-      }
-
-      next();
-    })
-    .catch(() => {
-      // On error, allow the request (graceful degradation)
-      next();
-    });
-}
+/**
+ * Stricter rate limiter for authentication routes (login, register).
+ * Allows 10 requests per 15 minutes.
+ */
+export const authLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 minutes
+  max: 10,
+  message: {
+    success: false,
+    message: "Too many authentication attempts, please try again later.",
+  },
+  standardHeaders: true,
+  legacyHeaders: false,
+});

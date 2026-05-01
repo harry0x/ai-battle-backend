@@ -1,7 +1,6 @@
 import jwt, { type SignOptions } from "jsonwebtoken";
 import { v4 as uuidv4 } from "uuid";
 import env from "../config/env.js";
-import redis, { isRedisReady } from "../config/redis.js";
 import Session from "../models/Session.js";
 import type mongoose from "mongoose";
 
@@ -109,31 +108,17 @@ export async function createSession(
 
 /**
  * Blacklist a token by its jti.
- * Adds to Redis (fast O(1) lookup) and marks in DB.
+ * Marks it in DB.
  */
-export async function blacklistToken(jti: string, remainingTTL?: number): Promise<void> {
+export async function blacklistToken(jti: string): Promise<void> {
   // Mark in DB
   await Session.updateOne({ jti }, { isBlacklisted: true });
-
-  // Add to Redis blacklist with TTL
-  if (isRedisReady()) {
-    const ttl = remainingTTL ?? 900; // default 15 min
-    await redis.set(`blacklist:${jti}`, "1", "EX", ttl);
-  }
 }
 
 /**
  * Check if a token's jti is blacklisted.
- * Checks Redis first (O(1)), falls back to DB.
  */
 export async function isTokenBlacklisted(jti: string): Promise<boolean> {
-  // Check Redis first
-  if (isRedisReady()) {
-    const result = await redis.get(`blacklist:${jti}`);
-    if (result === "1") return true;
-  }
-
-  // Fallback to DB
   const session = await Session.findOne({ jti, isBlacklisted: true }).lean();
   return !!session;
 }
@@ -149,11 +134,7 @@ export async function blacklistAllUserSessions(userId: string): Promise<void> {
   }).lean();
 
   for (const session of sessions) {
-    const remainingTTL = Math.max(
-      0,
-      Math.floor((session.expiresAt.getTime() - Date.now()) / 1000)
-    );
-    await blacklistToken(session.jti, remainingTTL);
+    await blacklistToken(session.jti);
   }
 }
 

@@ -1,11 +1,12 @@
 import express from "express";
 import cors from "cors";
+import helmet from "helmet";
 import cookieParser from "cookie-parser";
 import env from "./config/env.js";
 import authRoutes from "./routes/auth.routes.js";
 import chatRoutes from "./routes/chat.routes.js";
 import { errorHandler } from "./middleware/errorHandler.js";
-import { rateLimitMiddleware } from "./middleware/rateLimit.middleware.js";
+import { apiLimiter } from "./middleware/rateLimit.middleware.js";
 
 // Keep existing AI service route available
 import runGraph from "./services/graph.ai.service.js";
@@ -13,6 +14,7 @@ import runGraph from "./services/graph.ai.service.js";
 const app = express();
 
 // ── Core middleware ─────────────────────────────────────────
+app.use(helmet());
 app.use(express.json({ limit: "10mb" }));
 app.use(express.urlencoded({ extended: true }));
 app.use(cookieParser());
@@ -25,7 +27,7 @@ app.use(
 );
 
 // ── Rate limiting ───────────────────────────────────────────
-app.use(rateLimitMiddleware);
+app.use(apiLimiter);
 
 // ── Health check ────────────────────────────────────────────
 app.get("/api/health", (_req, res) => {

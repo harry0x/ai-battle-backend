@@ -14,16 +14,15 @@ const envSchema = z.object({
   JWT_ACCESS_EXPIRY: z.string().default("15m"),
   JWT_REFRESH_EXPIRY: z.string().default("7d"),
 
-  REDIS_HOST: z.string().default("localhost"),
-  REDIS_PORT: z.coerce.number().default(6379),
-  REDIS_PASSWORD: z.string().optional().default(""),
+  // Rate Limiting
+  RATE_LIMIT_WINDOW_MS: z.coerce.number().default(900000), // 15 mins
+  RATE_LIMIT_MAX_REQUESTS: z.coerce.number().default(100),
 
   BCRYPT_ROUNDS: z.coerce.number().default(12),
 
   CLIENT_ORIGIN: z.string().default("http://localhost:5173"),
 
-  RATE_LIMIT_WINDOW_MS: z.coerce.number().default(60000),
-  RATE_LIMIT_MAX: z.coerce.number().default(60),
+
 
   GOOGLE_API_KEY: z.string().optional().default(""),
   MISTRAL_API_KEY: z.string().optional().default(""),

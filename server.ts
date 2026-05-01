@@ -1,22 +1,21 @@
 import app from "./src/app.js";
 import { connectDB } from "./src/config/db.js";
-import { connectRedis } from "./src/config/redis.js";
 import env from "./src/config/env.js";
 
-async function startServer(): Promise<void> {
-  // Connect to MongoDB
-  await connectDB();
+async function startServer() {
+  try {
+    // 1. Connect to Database
+    await connectDB();
 
-  // Connect to Redis (non-blocking — app works without it)
-  await connectRedis();
-
-  // Start Express server
-  app.listen(env.PORT, () => {
-    console.log(`🚀 Server running on port ${env.PORT} [${env.NODE_ENV}]`);
-  });
+    // 2. Start Express Server
+    const port = env.PORT || 5000;
+    app.listen(port, () => {
+      console.log(`🚀 Server running on port ${port} in ${env.NODE_ENV} mode`);
+    });
+  } catch (error) {
+    console.error("❌ Failed to start server:", error);
+    process.exit(1);
+  }
 }
 
-startServer().catch((err) => {
-  console.error("❌ Failed to start server:", err);
-  process.exit(1);
-});
+startServer();

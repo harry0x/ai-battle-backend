@@ -114,7 +114,7 @@ export async function refreshAccessToken(
 
   // Blacklist old refresh token (token rotation)
   const remainingTTL = getRemainingTTL(payload);
-  await blacklistToken(payload.jti, remainingTTL);
+  await blacklistToken(payload.jti);
 
   // Find user
   const user = await User.findById(payload.sub).lean();
@@ -145,8 +145,7 @@ export async function logoutUser(
   // Blacklist access token
   try {
     const accessPayload = verifyAccessToken(accessTokenStr);
-    const remainingTTL = getRemainingTTL(accessPayload);
-    await blacklistToken(accessPayload.jti, remainingTTL);
+    await blacklistToken(accessPayload.jti);
   } catch {
     // Token may be expired, that's fine
   }
@@ -155,8 +154,7 @@ export async function logoutUser(
   if (refreshTokenStr) {
     try {
       const refreshPayload = verifyRefreshToken(refreshTokenStr);
-      const remainingTTL = getRemainingTTL(refreshPayload);
-      await blacklistToken(refreshPayload.jti, remainingTTL);
+      await blacklistToken(refreshPayload.jti);
     } catch {
       // Token may be expired, that's fine
     }
