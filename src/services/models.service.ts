@@ -1,19 +1,19 @@
 import { ChatGoogle } from "@langchain/google";
 import { ChatMistralAI } from "@langchain/mistralai";
 import { ChatCohere } from "@langchain/cohere";
-import config from "../config/config.js";
+import env from "../config/env.js";
 
 export const geminiModel = new ChatGoogle({
-  model: "gemini-flash-latest",
-  apiKey: config.GOOGLE_API_KEY,
+  model: "gemini-1.5-flash", // updated model name to a known valid one
+  apiKey: env.GOOGLE_API_KEY,
 });
 
 export const mistralAIModel = new ChatMistralAI({
-  model: "mistral-medium-latest",
-  apiKey: config.MISTRAL_API_KEY,
+  model: "mistral-large-latest", // updated model name
+  apiKey: env.MISTRAL_API_KEY,
 });
 
 export const cohereModel = new ChatCohere({
-  model: "command-a-03-2025",
-  apiKey: config.COHERE_API_KEY,
+  model: "command-r-plus", // updated model name
+  apiKey: env.COHERE_API_KEY,
 });
