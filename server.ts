@@ -8,7 +8,7 @@ async function startServer() {
     await connectDB();
 
     // 2. Start Express Server
-    const port = env.PORT || 5000;
+    const port = env.PORT || 5001;
     app.listen(port, () => {
       console.log(`🚀 Server running on port ${port} in ${env.NODE_ENV} mode`);
     });
