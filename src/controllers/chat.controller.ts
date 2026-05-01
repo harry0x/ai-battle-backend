@@ -145,38 +145,28 @@ export async function sendMessage(req: Request, res: Response): Promise<void> {
     try {
       const aiResult = await runGraph(content);
 
-      // Format the result into a beautiful markdown string
-      aiResponseText = `### 🤖 Model 1 (Mistral)
-${aiResult.solution_1}
-
----
-
-### 🤖 Model 2 (Cohere)
-${aiResult.solution_2}
-
----
-
-## ⚖️ Judge Evaluation (Gemini)
-
-**Mistral Score:** ${aiResult.judge.solution_1_score}/10
-**Cohere Score:** ${aiResult.judge.solution_2_score}/10
-
-**Mistral Reasoning:**
-${aiResult.judge.solution_1_reasoning}
-
-**Cohere Reasoning:**
-${aiResult.judge.solution_2_reasoning}
-
-🏆 **Winner:** ${
-        aiResult.judge.solution_1_score > aiResult.judge.solution_2_score
-          ? "Mistral"
-          : aiResult.judge.solution_2_score > aiResult.judge.solution_1_score
-          ? "Cohere"
-          : "Tie"
-      }`;
+      // Format the result as JSON string to be parsed by frontend for parallel view
+      aiResponseText = JSON.stringify({
+        mistral: aiResult.solution_1,
+        cohere: aiResult.solution_2,
+        judge: {
+          mistralScore: aiResult.judge.solution_1_score,
+          cohereScore: aiResult.judge.solution_2_score,
+          mistralReasoning: aiResult.judge.solution_1_reasoning,
+          cohereReasoning: aiResult.judge.solution_2_reasoning,
+          winner: aiResult.judge.solution_1_score > aiResult.judge.solution_2_score
+            ? "Mistral"
+            : aiResult.judge.solution_2_score > aiResult.judge.solution_1_score
+            ? "Cohere"
+            : "Tie"
+        }
+      });
     } catch (graphError: any) {
       console.error("Error executing LangGraph:", graphError);
-      aiResponseText = `⚠️ **Error executing AI models:**\n${graphError.message || "Unknown error"}\n\nPlease check your API keys and try again.`;
+      aiResponseText = JSON.stringify({
+        error: true,
+        message: graphError.message || "Unknown error",
+      });
     }
 
     // Save the assistant's formatted message
