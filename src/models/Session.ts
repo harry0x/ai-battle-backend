@@ -57,7 +57,7 @@ const sessionSchema = new Schema<ISession>(
 );
 
 // Indexes
-sessionSchema.index({ jti: 1 }, { unique: true });
+// jti index is handled by unique: true in schema
 sessionSchema.index({ userId: 1 });
 sessionSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 }); // TTL index — auto-cleanup
 

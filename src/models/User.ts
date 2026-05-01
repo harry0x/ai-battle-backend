@@ -37,7 +37,7 @@ const userSchema = new Schema<IUser>(
 );
 
 // Indexes
-userSchema.index({ email: 1 }, { unique: true });
+// email index is handled by unique: true in schema
 
 // Remove passwordHash from JSON output
 userSchema.set("toJSON", {
