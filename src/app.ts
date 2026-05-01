@@ -56,13 +56,25 @@ app.use("/api/chats", chatRoutes);
 
 // ── Legacy AI route (preserved from original codebase) ──────
 app.post("/invoke", async (req, res) => {
-  const { input } = req.body;
-  const result = await runGraph(input);
-  res.status(200).json({
-    message: "Graph executed successfully",
-    success: true,
-    result,
-  });
+  try {
+    const { input } = req.body;
+    if (!input) {
+      return res.status(400).json({ success: false, message: "Input is required" });
+    }
+    const result = await runGraph(input);
+    res.status(200).json({
+      message: "Graph executed successfully",
+      success: true,
+      result,
+    });
+  } catch (error: any) {
+    console.error("Error in /invoke:", error);
+    res.status(500).json({
+      success: false,
+      message: "Graph execution failed",
+      error: error.message || String(error)
+    });
+  }
 });
 
 // ── 404 handler ─────────────────────────────────────────────
