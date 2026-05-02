@@ -4,16 +4,16 @@ import { ChatCohere } from "@langchain/cohere";
 import env from "../config/env.js";
 
 export const geminiModel = new ChatGoogle({
-  model: "gemini-1.5-flash", // updated model name to a known valid one
+  model: "gemini-2.5-flash", // updated model name to a known valid one
   apiKey: env.GOOGLE_API_KEY,
 });
 
 export const mistralAIModel = new ChatMistralAI({
-  model: "mistral-large-latest", // updated model name
+  model: "mistral-large-2407", // updated model name
   apiKey: env.MISTRAL_API_KEY,
 });
 
 export const cohereModel = new ChatCohere({
-  model: "command-r-plus", // updated model name
+  model: "command-a-03-2025", // updated model name
   apiKey: env.COHERE_API_KEY,
 });
