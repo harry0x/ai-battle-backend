@@ -86,6 +86,8 @@ const graph = new StateGraph(state)
   .addEdge("judge_node", END)
   .compile();
 
+export const compiledGraph = graph;
+
 export default async function (problem: string) {
   const result = await graph.invoke({
     problem: problem,

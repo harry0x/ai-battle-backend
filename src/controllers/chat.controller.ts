@@ -127,9 +127,11 @@ export async function getMessages(req: Request, res: Response): Promise<void> {
   }
 }
 
+import { compiledGraph } from "../services/graph.ai.service.js";
+
 /**
  * POST /api/chats/:chatId/messages
- * Adds a user message and AI comparison response.
+ * Adds a user message and streams AI comparison response via SSE.
  */
 export async function sendMessage(req: Request, res: Response): Promise<void> {
   try {
@@ -137,54 +139,82 @@ export async function sendMessage(req: Request, res: Response): Promise<void> {
     const chatId = req.params.chatId as string;
     const { content } = req.body as { content: string };
 
+    // Set SSE headers
+    res.setHeader("Content-Type", "text/event-stream");
+    res.setHeader("Cache-Control", "no-cache");
+    res.setHeader("Connection", "keep-alive");
+
     // Save user message
     const userMessage = await addMessage(chatId, userId, "user", content);
+    res.write(`data: ${JSON.stringify({ type: "user_message", message: userMessage })}\n\n`);
 
-    // Call the LangGraph AI Service
-    let aiResponseText = "";
+    let mistralText = "";
+    let cohereText = "";
+    let judgeData = null;
+
     try {
-      const aiResult = await runGraph(content);
+      const stream = await compiledGraph.streamEvents({ problem: content }, { version: "v2" });
 
-      // Format the result as JSON string to be parsed by frontend for parallel view
-      aiResponseText = JSON.stringify({
-        mistral: aiResult.solution_1,
-        cohere: aiResult.solution_2,
+      for await (const event of stream) {
+        if (event.event === "on_chat_model_stream") {
+          const chunk = event.data.chunk?.content;
+          if (!chunk || typeof chunk !== 'string') continue;
+          
+          if (event.name === "ChatMistralAI") {
+            mistralText += chunk;
+            res.write(`data: ${JSON.stringify({ type: "mistral_chunk", chunk })}\n\n`);
+          } else if (event.name === "ChatCohere") {
+            cohereText += chunk;
+            res.write(`data: ${JSON.stringify({ type: "cohere_chunk", chunk })}\n\n`);
+          }
+        } else if (event.event === "on_chain_end" && event.name === "judge_node") {
+          judgeData = event.data.output?.judge;
+          if (judgeData) {
+            res.write(`data: ${JSON.stringify({ type: "judge_result", data: judgeData })}\n\n`);
+          }
+        }
+      }
+
+      // Format the final result
+      const finalJson = JSON.stringify({
+        mistral: mistralText,
+        cohere: cohereText,
         judge: {
-          mistralScore: aiResult.judge.solution_1_score,
-          cohereScore: aiResult.judge.solution_2_score,
-          mistralReasoning: aiResult.judge.solution_1_reasoning,
-          cohereReasoning: aiResult.judge.solution_2_reasoning,
-          winner: aiResult.judge.solution_1_score > aiResult.judge.solution_2_score
-            ? "Mistral"
-            : aiResult.judge.solution_2_score > aiResult.judge.solution_1_score
+          mistralScore: judgeData?.solution_1_score || 0,
+          cohereScore: judgeData?.solution_2_score || 0,
+          mistralReasoning: judgeData?.solution_1_reasoning || "",
+          cohereReasoning: judgeData?.solution_2_reasoning || "",
+          winner: (judgeData?.solution_1_score || 0) > (judgeData?.solution_2_score || 0) 
+            ? "Mistral" 
+            : (judgeData?.solution_2_score || 0) > (judgeData?.solution_1_score || 0)
             ? "Cohere"
             : "Tie"
         }
       });
+
+      // Save the assistant's formatted message
+      const assistantMessage = await addMessage(
+        chatId,
+        userId,
+        "assistant",
+        finalJson
+      );
+
+      res.write(`data: ${JSON.stringify({ type: "done", message: assistantMessage })}\n\n`);
     } catch (graphError: any) {
       console.error("Error executing LangGraph:", graphError);
-      aiResponseText = JSON.stringify({
-        error: true,
-        message: graphError.message || "Unknown error",
-      });
+      res.write(`data: ${JSON.stringify({ type: "error", message: graphError.message || "Unknown error" })}\n\n`);
     }
 
-    // Save the assistant's formatted message
-    const assistantMessage = await addMessage(
-      chatId,
-      userId,
-      "assistant",
-      aiResponseText
-    );
-
-    sendSuccess(
-      res,
-      { userMessage, assistantMessage },
-      "Message sent successfully",
-      201
-    );
+    res.end();
   } catch (error) {
-    const err = error as Error & { statusCode?: number };
-    sendError(res, err.message, err.statusCode || 500, error);
+    console.error("Error in sendMessage:", error);
+    if (!res.headersSent) {
+      const err = error as Error & { statusCode?: number };
+      sendError(res, err.message, err.statusCode || 500, error);
+    } else {
+      res.write(`data: ${JSON.stringify({ type: "error", message: "Internal server error" })}\n\n`);
+      res.end();
+    }
   }
 }
