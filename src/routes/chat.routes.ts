@@ -8,15 +8,13 @@ import {
   editChatTitle,
   getMessages,
   sendMessage,
+  streamGuestMessage,
 } from "../controllers/chat.controller.js";
 import { authMiddleware } from "../middleware/auth.middleware.js";
 import { validateBody } from "../middleware/validate.middleware.js";
 import { asyncWrapper } from "../utils/asyncWrapper.js";
 
 const router = Router();
-
-// All chat routes require authentication
-router.use(authMiddleware);
 
 // Validation schemas
 const createChatSchema = z.object({
@@ -30,6 +28,12 @@ const updateTitleSchema = z.object({
 const sendMessageSchema = z.object({
   content: z.string().min(1, "Message content is required"),
 });
+
+// Guest route (no authentication required)
+router.post("/guest/stream", validateBody(sendMessageSchema), asyncWrapper(streamGuestMessage));
+
+// All subsequent chat routes require authentication
+router.use(authMiddleware);
 
 // Chat routes
 router.get("/", asyncWrapper(getChats));

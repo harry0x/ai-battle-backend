@@ -218,3 +218,64 @@ export async function sendMessage(req: Request, res: Response): Promise<void> {
     }
   }
 }
+
+/**
+ * POST /api/chats/guest/stream
+ * Streams AI comparison response via SSE without saving to DB.
+ */
+export async function streamGuestMessage(req: Request, res: Response): Promise<void> {
+  try {
+    const { content } = req.body as { content: string };
+
+    // Set SSE headers
+    res.setHeader("Content-Type", "text/event-stream");
+    res.setHeader("Cache-Control", "no-cache");
+    res.setHeader("Connection", "keep-alive");
+
+    res.write(`data: ${JSON.stringify({ type: "user_message" })}\n\n`);
+
+    let mistralText = "";
+    let cohereText = "";
+    let judgeData = null;
+
+    try {
+      const stream = await compiledGraph.streamEvents({ problem: content }, { version: "v2" });
+
+      for await (const event of stream) {
+        if (event.event === "on_chat_model_stream") {
+          const chunk = event.data.chunk?.content;
+          if (!chunk || typeof chunk !== 'string') continue;
+          
+          if (event.name === "ChatMistralAI") {
+            mistralText += chunk;
+            res.write(`data: ${JSON.stringify({ type: "mistral_chunk", chunk })}\n\n`);
+          } else if (event.name === "ChatCohere") {
+            cohereText += chunk;
+            res.write(`data: ${JSON.stringify({ type: "cohere_chunk", chunk })}\n\n`);
+          }
+        } else if (event.event === "on_chain_end" && event.name === "judge_node") {
+          judgeData = event.data.output?.judge;
+          if (judgeData) {
+            res.write(`data: ${JSON.stringify({ type: "judge_result", data: judgeData })}\n\n`);
+          }
+        }
+      }
+
+      res.write(`data: ${JSON.stringify({ type: "done" })}\n\n`);
+    } catch (graphError: any) {
+      console.error("Error executing LangGraph:", graphError);
+      res.write(`data: ${JSON.stringify({ type: "error", message: graphError.message || "Unknown error" })}\n\n`);
+    }
+
+    res.end();
+  } catch (error) {
+    console.error("Error in streamGuestMessage:", error);
+    if (!res.headersSent) {
+      const err = error as Error & { statusCode?: number };
+      sendError(res, err.message, err.statusCode || 500, error);
+    } else {
+      res.write(`data: ${JSON.stringify({ type: "error", message: "Internal server error" })}\n\n`);
+      res.end();
+    }
+  }
+}
