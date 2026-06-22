@@ -4,7 +4,8 @@ import { ChatCohere } from "@langchain/cohere";
 import env from "../config/env.js";
 
 export const geminiModel = new ChatGoogle({
-  model: "gemini-2.5-flash", // updated model name to a known valid one
+  //always use google low model
+  model: "gemini-flash-lite-latest", // use low model here for local testing
   apiKey: env.GOOGLE_API_KEY,
 });
 
