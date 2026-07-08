@@ -1,4 +1,4 @@
-# LangGraph Comparison Battle - Backend
+# VersusAI - Backend
 
 A high-performance backend comparison engine built with **Node.js**, **Express**, and **LangGraphJS** to evaluate, stream, and benchmark different LLM models (Gemini, Mistral, Cohere).
 
@@ -33,7 +33,7 @@ A high-performance backend comparison engine built with **Node.js**, **Express**
 
 1. Clone the repository and navigate to the backend directory:
    ```bash
-   cd langraph-comparison/Backend
+   cd versus-ai/Backend
    ```
 
 2. Install dependencies:
